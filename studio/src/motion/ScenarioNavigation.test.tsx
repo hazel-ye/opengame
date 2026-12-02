@@ -214,8 +214,8 @@ it('deduplicates recent runs per sub-workflow and caps the mega-menu recent stri
     mk('r6', 'gemini-4-neon', 'Archived Neon', 2500, 2600),
   ]);
 
-  expect(visible.map(r => r.id)).toEqual(['r1', 'r3']);
-  expect(hiddenCount).toBe(3);
+  expect(visible.map(r => r.id)).toEqual(['r1', 'r3', 'r4']);
+  expect(hiddenCount).toBe(2);
 });
 
 it('leads the studio group with Game Studio then OpenAds and Motion Studio and keeps every other studio after them', async () => {

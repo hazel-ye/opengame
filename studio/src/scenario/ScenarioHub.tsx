@@ -194,7 +194,7 @@ export type ScenarioHubProps = {
   active: boolean;
   onCategory(category: ScenarioCategory | null): void;
   onOpenScenario(id: ScenarioId, runId?: string): void;
-  onExplore(): void;
+  onExplore?: () => void;
   isMarketingRoute?: boolean;
   skillId?: string | null;
   onSkillChange?: (id: string | null) => void;
@@ -218,7 +218,6 @@ export function ScenarioHub({
 }: ScenarioHubProps) {
   const { t, locale } = useI18n();
   const isZh = locale.toLowerCase().startsWith('zh');
-  const workflowsEnabled = true;
   const hubScrollRef = useRef<HTMLElement>(null);
   const templatesSectionRef = useRef<HTMLElement>(null);
   const trackedActiveRef = useRef(false);
@@ -855,36 +854,8 @@ export function ScenarioHub({
     return effectiveKitScene === 'all' ? list.filter(item => item.id !== 'gemini-4-neon') : list;
   }, [effectiveKitScene]);
 
-  const launchScenarioOrCreate = (
-    scenarioId: ScenarioId,
-    opts?: { prompt?: string; isGame?: boolean; aspect?: string },
-  ) => {
-    if (workflowsEnabled) {
-      onOpenScenario(scenarioId);
-      return;
-    }
-    if (onCreate) {
-      const isVideo =
-        scenarioId === 'ai-influencer' ||
-        scenarioId === 'motion-full-chain' ||
-        scenarioId === 'gemini-4-neon';
-      const modality = isVideo ? 'video' : 'image';
-      const copy = SHORT_CARD_COPY[scenarioId];
-      const fallbackPrompt = isZh
-        ? `${copy.zhTitle}：${copy.descZh}`
-        : `${copy.title}: ${copy.descEn}`;
-      const aspect =
-        opts?.aspect ??
-        (scenarioId === 'ai-influencer' ? '9:16' : opts?.isGame || isVideo ? '16:9' : '3:4');
-      onCreate(mediaEditorDestination(isVideo ? 'text-to-video' : 'text-to-image'), {
-        modality,
-        prompt: opts?.prompt?.trim() || fallbackPrompt,
-        shotPreferences: { aspect },
-        references: [],
-      });
-      return;
-    }
-    templatesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const launchScenarioOrCreate = (scenarioId: ScenarioId) => {
+    onOpenScenario(scenarioId);
   };
 
   const handleHeroStart = (overrideBrief?: string) => {
@@ -901,7 +872,7 @@ export function ScenarioHub({
         ? 'design-full-chain'
         : 'black-friday';
 
-    if ((trimmed || isGameIntent) && workflowsEnabled) {
+    if (trimmed || isGameIntent) {
       const urlMatch = trimmed.match(/https?:\/\/\S+|www\.\S+/i);
       const urlPart = urlMatch ? urlMatch[0] : undefined;
       const ideaPart = urlPart ? trimmed.replace(urlPart, '').replace(/^[\s·—-]+/, '').trim() : trimmed;
@@ -927,10 +898,7 @@ export function ScenarioHub({
       sceneId: targetId,
       promptEdited: Boolean(trimmed),
     });
-    launchScenarioOrCreate(targetId, {
-      prompt: trimmed || undefined,
-      isGame: isGameIntent,
-    });
+    launchScenarioOrCreate(targetId);
   };
 
   const handleHeroCreateSingle = (payload: RecreateSinglePayload) => {
@@ -997,7 +965,7 @@ export function ScenarioHub({
   };
 
   const openAgentVariant = (variant: (typeof agentShowcaseVariants)[number]) => {
-    if (workflowsEnabled && variant.isGame) {
+    if (variant.isGame) {
       setAdsStudioSeed({
         targetScenarioId: variant.scenarioId,
         brand: 'PALE MERIDIAN',
@@ -1008,10 +976,7 @@ export function ScenarioHub({
         sourceTemplatePoster: variant.cards[0]?.img ?? gameMarketingArtwork.monolithCover,
       });
     }
-    launchScenarioOrCreate(variant.scenarioId, {
-      prompt: isZh ? variant.promptZh : variant.promptEn,
-      isGame: variant.isGame,
-    });
+    launchScenarioOrCreate(variant.scenarioId);
   };
 
   return (
@@ -1062,18 +1027,16 @@ export function ScenarioHub({
                 icon={<RemixIcon name="sparkling-line" size={14} />}
                 onClick={() => {
                   if (isPureGameTrack) {
-                    if (workflowsEnabled) {
-                      setAdsStudioSeed({
-                        targetScenarioId: 'design-full-chain',
-                        brand: 'PALE MERIDIAN',
-                        isGameSeed: true,
-                        sizePack: 'multi-store',
-                        sourceTemplateTitle: isZh ? 'OpenGame 游戏宣发工作台' : 'OpenGame Launch Workbench',
-                        sourceTemplatePoster: gameMarketingArtwork.monolithCover,
-                      });
-                    }
+                    setAdsStudioSeed({
+                      targetScenarioId: 'design-full-chain',
+                      brand: 'PALE MERIDIAN',
+                      isGameSeed: true,
+                      sizePack: 'multi-store',
+                      sourceTemplateTitle: isZh ? 'OpenGame 游戏宣发工作台' : 'OpenGame Launch Workbench',
+                      sourceTemplatePoster: gameMarketingArtwork.monolithCover,
+                    });
                     reportAdsClick('ads_hero', 'start_use', { sceneId: 'design-full-chain' });
-                    launchScenarioOrCreate('design-full-chain', { isGame: true });
+                    launchScenarioOrCreate('design-full-chain');
                     return;
                   }
                   reportAdsClick('ads_hero', 'start_use', { sceneId: 'black-friday' });
@@ -1122,37 +1085,36 @@ export function ScenarioHub({
                           position: stripIdx,
                           modality: template.createModality === 'video' ? 'video' : 'image',
                         });
-                        if (workflowsEnabled) {
-                          const placement = GAME_TEMPLATE_PLACEMENT_BY_ID.get(template.id);
-                          const isGame = template.id.startsWith('game-tpl-') || Boolean(placement);
-                          const targetScenarioId: ScenarioId = isGame
-                            ? 'design-full-chain'
-                            : (template.scenarioId ??
-                              (template.createModality === 'video' ? 'motion-full-chain' : 'design-full-chain'));
-                          const slotMap: Record<string, { slot: GameDeliverySlotId; specId: string }> = {
-                            cover: { slot: 'cover', specId: 'event-banner' },
-                            social: { slot: 'social', specId: 'shop-icon' },
-                            store: { slot: 'store-shots', specId: 'event-banner' },
-                            video: { slot: 'promo-video', specId: 'result-screen' },
-                            offer: { slot: 'in-game-offers', specId: 'bundle-popup' },
-                          };
-                          const mapped = placement ? slotMap[placement] : undefined;
-                          setAdsStudioSeed({
-                            targetScenarioId,
-                            brand: template.brand,
-                            idea: isZh ? template.promptZh : template.promptEn,
-                            sizePack: 'single',
-                            isGameSeed: isGame,
-                            targetDeliverySlot: mapped?.slot,
-                            preselectedSpecId: mapped?.specId,
-                            sourceTemplateId: template.id,
-                            sourceTemplateTitle: isZh ? template.titleZh : template.titleEn,
-                            sourceTemplatePoster: template.poster,
-                          });
-                          onOpenScenario(targetScenarioId);
+                        const placement = GAME_TEMPLATE_PLACEMENT_BY_ID.get(template.id);
+                        const isGame = template.id.startsWith('game-tpl-') || Boolean(placement);
+                        if (!isGame && !template.scenarioId) {
+                          setHeroRecreateTarget(template);
                           return;
                         }
-                        setHeroRecreateTarget(template);
+                        const targetScenarioId: ScenarioId = isGame
+                          ? 'design-full-chain'
+                          : (template.scenarioId ?? 'design-full-chain');
+                        const slotMap: Record<string, { slot: GameDeliverySlotId; specId: string }> = {
+                          cover: { slot: 'cover', specId: 'event-banner' },
+                          social: { slot: 'social', specId: 'shop-icon' },
+                          store: { slot: 'store-shots', specId: 'event-banner' },
+                          video: { slot: 'promo-video', specId: 'result-screen' },
+                          offer: { slot: 'in-game-offers', specId: 'bundle-popup' },
+                        };
+                        const mapped = placement ? slotMap[placement] : undefined;
+                        setAdsStudioSeed({
+                          targetScenarioId,
+                          brand: template.brand,
+                          idea: isZh ? template.promptZh : template.promptEn,
+                          sizePack: 'single',
+                          isGameSeed: isGame,
+                          targetDeliverySlot: mapped?.slot,
+                          preselectedSpecId: mapped?.specId,
+                          sourceTemplateId: template.id,
+                          sourceTemplateTitle: isZh ? template.titleZh : template.titleEn,
+                          sourceTemplatePoster: template.poster,
+                        });
+                        onOpenScenario(targetScenarioId);
                       }}
                     >
                       <img
@@ -1621,7 +1583,7 @@ export function ScenarioHub({
                     ? copy.zhParts
                     : copy.parts;
                 const launchKit = () => {
-                  if (workflowsEnabled && gameCopy) {
+                  if (gameCopy) {
                     setAdsStudioSeed({
                       targetScenarioId: scenario.id,
                       brand: gameCopy.seedBrand,
@@ -1633,10 +1595,7 @@ export function ScenarioHub({
                     });
                   }
                   reportAdsClick('ads_kits', 'open_scene', { sceneId: scenario.id, position: cellIdx });
-                  launchScenarioOrCreate(scenario.id, {
-                    prompt: gameCopy ? (isZh ? gameCopy.seedIdeaZh : gameCopy.seedIdeaEn) : undefined,
-                    isGame: Boolean(gameCopy),
-                  });
+                  launchScenarioOrCreate(scenario.id);
                 };
                 return (
                   <article
@@ -1749,7 +1708,7 @@ export function ScenarioHub({
               defaultTab={effectiveKitScene === 'game' ? 'game' : 'all'}
               verticalTrack={verticalTrack}
               onSelectSkill={id => handleSkillSelect(activeSkillId === id ? null : id)}
-              onOpenScenario={workflowsEnabled ? id => onOpenScenario(id) : undefined}
+              onOpenScenario={id => onOpenScenario(id)}
               onCreate={onCreate}
             />
           </section>
@@ -1815,7 +1774,7 @@ export function ScenarioHub({
           template={heroRecreateTarget}
           onClose={() => setHeroRecreateTarget(null)}
           onCreateSingle={handleHeroCreateSingle}
-          onUpgradeToKit={workflowsEnabled ? handleHeroUpgradeToKit : undefined}
+          onUpgradeToKit={handleHeroUpgradeToKit}
           onOpenSkill={handleSkillSelect}
         />
       )}

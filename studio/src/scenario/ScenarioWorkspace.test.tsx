@@ -8,6 +8,7 @@ import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../sh
 import { findScenario, scenarioDefinitions, scenarioSkills } from '../../../shared/scenarios';
 import { studioScenes } from '../../../shared/studio-catalog';
 import { I18nProvider } from '../i18n/I18n';
+import { clearAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { IterationHistory } from './IterationHistory';
 import { ScenarioHub } from './ScenarioHub';
 import { buildShowcaseSlides } from './ScenarioStage';
@@ -1671,7 +1672,15 @@ describe('ScenarioWorkspace', () => {
     expect(seenPosters.size).toBe(27);
   });
 
-  it('syncs Game Studio projects into OpenGame picker, filters 4+1 deliverable tabs, and opens Steam/TapTap preview and channel export dialog', async () => {
+  it('syncs Game Studio projects into OpenGame picker, filters 4+1 deliverable tabs, generates without stale idea error, and opens Steam/TapTap preview and channel export dialog', async () => {
+    clearAdsStudioSeed();
+    saveRunVisualSeed('design-full-chain', null);
+    setAdsStudioSeed({
+      targetScenarioId: 'design-full-chain',
+      brand: '星海突围',
+      isGameSeed: true,
+      sizePack: 'multi-store',
+    });
     const run = makeRun({
       scenarioId: 'design-full-chain',
       title: 'Game launch kit',
@@ -1800,5 +1809,70 @@ describe('ScenarioWorkspace', () => {
     await act(async () => packBtn.click());
     expect(container.querySelector('.om-ads-export-dialog')).not.toBeNull();
     expect(container.querySelectorAll('.om-ads-export-channel-row').length).toBe(5);
+
+    // 5. Clicking primary generate CTA on a fresh seeded game draft does not fail with stale 'Fill in Core idea first'
+    const closeExport = container.querySelector<HTMLButtonElement>('.om-ads-export-close');
+    if (closeExport) await act(async () => closeExport.click());
+    const clipboardWrite = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
+    const generateBtn = container.querySelector<HTMLButtonElement>('.om-ads-flow-primary-btn')!;
+    expect(generateBtn).toBeTruthy();
+    await act(async () => {
+      generateBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 40));
+    });
+    expect(clipboardWrite).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain('Fill in Core idea first');
+  });
+
+  it('keeps commerce design-full-chain out of game mode when opened without a game seed', async () => {
+    clearAdsStudioSeed();
+    saveRunVisualSeed('design-full-chain', null);
+    const run = makeRun({
+      scenarioId: 'design-full-chain',
+      title: 'Commerce launch kit',
+      brief: { brandName: 'SOLIS' },
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/scenarios/runs')) {
+        return jsonResponse({ runs: [], run });
+      }
+      if (url.includes('/motion-api/games')) {
+        return jsonResponse({ games: [] });
+      }
+      return jsonResponse({ models: [], status: { providers: [] } });
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <ScenarioWorkspace
+            scenarioId="design-full-chain"
+            runId={run.id}
+            stepId={null}
+            mode="studio"
+            active
+            onRoute={vi.fn()}
+            onExplore={vi.fn()}
+            onOpenHub={vi.fn()}
+            onOpenDesignProject={vi.fn()}
+            onOpenMotionProject={vi.fn().mockResolvedValue(true)}
+            onOpenModelHub={vi.fn()}
+            onOpenBlackFriday={vi.fn()}
+            onOpenTemplateLibrary={vi.fn()}
+            onOpenStudioScene={vi.fn()}
+            onOpenProviders={vi.fn()}
+            onOpenMcp={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 40));
+    });
+
+    expect(container.querySelector('.om-ads-game-option')).toBeNull();
   });
 });

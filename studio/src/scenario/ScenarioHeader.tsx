@@ -78,6 +78,12 @@ export function ScenarioHeader({
   onOpenHub,
   breadcrumb,
   mode,
+  onModeChange,
+  poolOpen,
+  poolCollapsed = false,
+  poolCount,
+  onTogglePool,
+  onTogglePoolCollapsed,
   onCopyAgentHandoff,
   onExportBundle,
   onOpenDesignProject,
@@ -85,8 +91,7 @@ export function ScenarioHeader({
   exporting = false,
   busy,
 }: ScenarioHeaderProps) {
-  const { t, locale, formatDate } = useI18n();
-  const isZh = locale.toLowerCase().startsWith('zh');
+  const { t, formatDate } = useI18n();
   const [renaming, setRenaming] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [previewItem, setPreviewItem] = useState<PoolItem | null>(null);
@@ -222,7 +227,7 @@ export function ScenarioHeader({
                   </span>
                   {generatedOutputs.length > 0 && (
                     <span className="om-scenario-run-outputs-count">
-                      {isZh ? `· ${generatedOutputs.length} 成品` : `· ${generatedOutputs.length}`}
+                      · {generatedOutputs.length}
                     </span>
                   )}
                   <RemixIcon name="arrow-down-s-line" size={13} className="om-scenario-run-button-chevron" />
@@ -233,7 +238,7 @@ export function ScenarioHeader({
                 <>
                   <MenuGroup>
                     <MenuGroupLabel className="om-scenario-run-menu-heading">
-                      <span>{isZh ? '本草稿成品' : 'Draft outputs'}</span>
+                      <span>{t('Shared assets')}</span>
                       <span className="om-scenario-run-menu-count">{generatedOutputs.length}</span>
                     </MenuGroupLabel>
                     <div className="om-scenario-draft-outputs">
@@ -256,7 +261,7 @@ export function ScenarioHeader({
               )}
               <MenuGroup>
                 <MenuGroupLabel className="om-scenario-run-menu-heading">
-                  <span>{isZh ? '历史草稿' : t('Saved drafts')}</span>
+                  <span>{t('Saved drafts')}</span>
                   {runs.length > 0 && (
                     <span className="om-scenario-run-menu-count">
                       {hasMoreRuns ? `${runs.length}+` : runs.length}
@@ -322,7 +327,7 @@ export function ScenarioHeader({
                   disabled={!run}
                   onClick={beginRename}
                 >
-                  {isZh ? '重命名' : t('Rename draft')}
+                  {t('Rename draft')}
                 </MenuItem>
                 <MenuItem
                   icon={<RemixIcon name="delete-bin-line" size={14} />}
@@ -330,7 +335,7 @@ export function ScenarioHeader({
                   disabled={!run}
                   onClick={() => void onArchiveRun()}
                 >
-                  {isZh ? '删除草稿' : t('Archive draft')}
+                  {t('Archive draft')}
                 </MenuItem>
               </MenuGroup>
             </Menu>
@@ -339,6 +344,61 @@ export function ScenarioHeader({
       </div>
 
       <div className="om-scenario-header-actions">
+        <div
+          className="om-scenario-mode-switch"
+          role="group"
+          aria-label={t('Workflow mode')}
+        >
+          <Button
+            variant={mode === 'studio' ? 'primary' : 'ghost'}
+            size="sm"
+            type="button"
+            icon={<RemixIcon name="sparkling-line" size={14} />}
+            aria-pressed={mode === 'studio'}
+            data-scenario-mode-tab="studio"
+            onClick={() => onModeChange('studio')}
+          >
+            {t('One-click mode')}
+          </Button>
+          <Button
+            variant={mode === 'manual' ? 'primary' : 'ghost'}
+            size="sm"
+            type="button"
+            icon={<RemixIcon name="route-line" size={14} />}
+            aria-pressed={mode === 'manual'}
+            data-scenario-mode-tab="manual"
+            onClick={() => onModeChange('manual')}
+          >
+            {t('Step by step')}
+          </Button>
+          <Button
+            variant={mode === 'agent' ? 'primary' : 'ghost'}
+            size="sm"
+            type="button"
+            icon={<RemixIcon name="robot-line" size={14} />}
+            aria-pressed={mode === 'agent'}
+            data-scenario-mode-tab="agent"
+            onClick={() => onModeChange('agent')}
+          >
+            {t('Agent mode')}
+          </Button>
+        </div>
+
+        {mode === 'manual' && (
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            className="om-scenario-pool-toggle"
+            data-scenario-pool-toggle=""
+            aria-pressed={onTogglePoolCollapsed ? !poolCollapsed : poolOpen}
+            icon={<RemixIcon name="stack-line" size={15} />}
+            onClick={() => (onTogglePoolCollapsed ? onTogglePoolCollapsed() : onTogglePool())}
+          >
+            {t('Assets ({count})', { count: poolCount })}
+          </Button>
+        )}
+
         <Button
           variant="secondary"
           size="sm"
@@ -365,6 +425,28 @@ export function ScenarioHeader({
               />
             }
           >
+            <MenuGroup>
+              <MenuGroupLabel>{t('Workflow mode')}</MenuGroupLabel>
+              <MenuItem
+                icon={mode === 'studio' ? <RemixIcon name="check-line" size={14} /> : undefined}
+                onClick={() => onModeChange('studio')}
+              >
+                {t('One-click mode')}
+              </MenuItem>
+              <MenuItem
+                icon={mode === 'manual' ? <RemixIcon name="check-line" size={14} /> : undefined}
+                onClick={() => onModeChange('manual')}
+              >
+                {t('Step by step')}
+              </MenuItem>
+              <MenuItem
+                icon={mode === 'agent' ? <RemixIcon name="check-line" size={14} /> : undefined}
+                onClick={() => onModeChange('agent')}
+              >
+                {t('Agent mode')}
+              </MenuItem>
+            </MenuGroup>
+            <MenuSeparator />
             <MenuItem
               icon={<RemixIcon name="plug-line" size={14} />}
               onClick={onCopyAgentHandoff}

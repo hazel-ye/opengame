@@ -189,6 +189,7 @@ type UnifiedCollectionItem =
 type FormattedItem = {
   item: UnifiedCollectionItem;
   format: TemplateFormatSpec;
+  flatIndex: number;
 };
 
 type JustifiedRow = {
@@ -603,9 +604,10 @@ export function AdsTemplateCollection({
   const hiddenCount = Math.max(0, currentItems.length - visibleItems.length);
 
   const justifiedRows = useMemo(() => {
-    const formatted: FormattedItem[] = visibleItems.map(item => ({
+    const formatted: FormattedItem[] = visibleItems.map((item, flatIndex) => ({
       item,
       format: resolveItemFormat(item),
+      flatIndex,
     }));
     return chunkIntoJustifiedRows(formatted);
   }, [visibleItems]);
@@ -636,12 +638,12 @@ export function AdsTemplateCollection({
       position,
       modality: item.createModality === 'video' ? 'video' : 'image',
     });
-    if (onOpenScenario) {
-      const placement = GAME_TEMPLATE_PLACEMENT_BY_ID.get(item.id);
-      const isGame = item.id.startsWith('game-tpl-') || Boolean(placement);
+    const placement = GAME_TEMPLATE_PLACEMENT_BY_ID.get(item.id);
+    const isGame = item.id.startsWith('game-tpl-') || Boolean(placement);
+    if (onOpenScenario && (isGame || item.scenarioId)) {
       const targetScenarioId: ScenarioId = isGame
         ? 'design-full-chain'
-        : (item.scenarioId ?? (item.createModality === 'video' ? 'motion-full-chain' : 'design-full-chain'));
+        : (item.scenarioId ?? 'design-full-chain');
       const { slot, specId } = resolveTemplateDeliveryTarget(item);
       setAdsStudioSeed({
         targetScenarioId,
@@ -828,8 +830,7 @@ export function AdsTemplateCollection({
                 className="om-ads-justified-row"
                 style={{ gridTemplateColumns: trackList.join(' ') }}
               >
-                {row.entries.map(({ item, format }, colIndex) => {
-                  const position = rowIndex * 4 + colIndex;
+                {row.entries.map(({ item, format, flatIndex }) => {
                   if (item.kind === 'curated') {
                     return (
                       <CollectionCuratedCard
@@ -838,7 +839,7 @@ export function AdsTemplateCollection({
                         format={format}
                         isZh={isZh}
                         actionLabel={isZh ? '进入场景生成' : 'Create'}
-                        onSelect={() => handleOpenCurated(item.curated, format, position)}
+                        onSelect={() => handleOpenCurated(item.curated, format, flatIndex)}
                       />
                     );
                   }
@@ -850,7 +851,7 @@ export function AdsTemplateCollection({
                       format={format}
                       isZh={isZh}
                       actionLabel={isZh ? '进入场景生成' : 'Use shot'}
-                      onSelect={() => handleOpenCinema(item.cinema, position)}
+                      onSelect={() => handleOpenCinema(item.cinema, flatIndex)}
                     />
                   );
                 })}

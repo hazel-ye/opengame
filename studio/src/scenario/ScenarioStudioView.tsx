@@ -631,16 +631,18 @@ export function ScenarioStudioView({
     },
     [toast],
   );
+  const isGameSeedValue = (seed: PersistedVisualSeed | null) =>
+    Boolean(
+      seed?.isGameSeed ||
+      seed?.sourceTemplateId?.startsWith('opengame:') ||
+      seed?.sourceTemplateId?.startsWith('game-tpl-'),
+    );
   const [visualSeed, setVisualSeed] = useState<PersistedVisualSeed | null>(() =>
     readRunVisualSeed(scenario.id),
   );
   const [sourceMode, setSourceMode] = useState<'upload' | 'url' | 'game'>(() => {
     const seed = readRunVisualSeed(scenario.id);
-    if (
-      seed?.sourceTemplateId?.startsWith('opengame:') ||
-      seed?.sourceTemplateId?.startsWith('game-tpl-') ||
-      scenario.id === 'design-full-chain'
-    ) {
+    if (isGameSeedValue(seed)) {
       return 'game';
     }
     return usesProduct ? 'upload' : 'url';
@@ -653,16 +655,17 @@ export function ScenarioStudioView({
     if (seed?.sourceTemplateId?.startsWith('opengame:')) {
       return seed.sourceTemplateId.slice('opengame:'.length);
     }
+    if (!isGameSeedValue(seed)) return null;
     const matched = OPENGAME_QUICK_GAMES.find(
       g => g.title.toLowerCase() === (seed?.brand ?? '').toLowerCase(),
     );
-    return matched?.id ?? (scenario.id === 'design-full-chain' ? OPENGAME_QUICK_GAMES[0].id : null);
+    return matched?.id ?? OPENGAME_QUICK_GAMES[0].id;
   });
   const [gameHero, setGameHero] = useState(() => (isZh ? OPENGAME_QUICK_GAMES[0].heroZh : OPENGAME_QUICK_GAMES[0].heroEn));
   const [gameSetting, setGameSetting] = useState(() => (isZh ? OPENGAME_QUICK_GAMES[0].settingZh : OPENGAME_QUICK_GAMES[0].settingEn));
   const [gameMood, setGameMood] = useState(() => (isZh ? OPENGAME_QUICK_GAMES[0].moodZh : OPENGAME_QUICK_GAMES[0].moodEn));
   const [outputSizePack, setOutputSizePack] = useState<OutputSizePackId>(() =>
-    scenario.id === 'design-full-chain' ? 'multi-store' : 'single',
+    isGameSeedValue(readRunVisualSeed(scenario.id)) ? 'multi-store' : 'single',
   );
   const [selectedGameSpecId, setSelectedGameSpecId] = useState<GameSizeSpec['id']>(() => {
     const seed = readRunVisualSeed(scenario.id);
@@ -800,13 +803,14 @@ export function ScenarioStudioView({
       })();
     }
     const nextVisual: PersistedVisualSeed | null =
-      seed.sourceTemplatePoster || seed.sourceTemplateId || seed.customProductPreview || seed.targetDeliverySlot
+      seed.isGameSeed || seed.sourceTemplatePoster || seed.sourceTemplateId || seed.customProductPreview || seed.targetDeliverySlot
         ? {
             sourceTemplateId: seed.sourceTemplateId,
             sourceTemplateTitle: seed.sourceTemplateTitle,
             sourceTemplatePoster: seed.sourceTemplatePoster,
             customProductPreview: seed.customProductPreview,
             brand: seed.brand,
+            isGameSeed: seed.isGameSeed,
             targetDeliverySlot: seed.targetDeliverySlot,
             preselectedSpecId: seed.preselectedSpecId,
           }
@@ -1214,16 +1218,38 @@ export function ScenarioStudioView({
   }, [deliverables, poolById, run]);
   const hasRealOutputs = realOutputsByStep.length > 0;
 
-  const missing = [{ id: 'idea', label: 'Core idea' }, ...inputFields].filter(field => !(values[field.id] ?? '').trim());
-
-  const makeKit = async () => {
+  const makeKit = async (overrideIdea?: string) => {
     if (making || agentWorking) return;
-    if (usesProduct && !(values.productName ?? '').trim()) {
+    const freshValues: Record<string, string> = {
+      ...latest.current,
+      ...(overrideIdea !== undefined ? { idea: overrideIdea } : {}),
+    };
+    if (isGameMode && !(freshValues.idea ?? '').trim()) {
+      const selectedGame =
+        openGameChoices.find(g => g.id === selectedGameId) ??
+        OPENGAME_QUICK_GAMES.find(g => g.id === selectedGameId) ??
+        openGameChoices[0];
+      const fallbackGameTitle =
+        freshValues.productName?.trim() ||
+        freshValues.brandName?.trim() ||
+        freshValues.personaName?.trim() ||
+        visualSeed?.brand ||
+        selectedGame.title;
+      const fallbackGameIdea = isZh
+        ? `${fallbackGameTitle}（${selectedGame.genreZh}）全套游戏宣发物料`
+        : `${fallbackGameTitle} (${selectedGame.genreEn}) full game launch marketing kit`;
+      freshValues.idea = fallbackGameIdea;
+      update({ idea: fallbackGameIdea });
+    }
+    if (usesProduct && !(freshValues.productName ?? '').trim()) {
       toast.showToast(t('Choose or add a product first'), 'error', 'feedback');
       return;
     }
-    if (missing.length) {
-      toast.showToast(t('Fill in {field} first', { field: t(missing[0].label) }), 'error', 'feedback');
+    const freshMissing = [{ id: 'idea', label: 'Core idea' }, ...inputFields].filter(
+      field => !(freshValues[field.id] ?? '').trim(),
+    );
+    if (freshMissing.length) {
+      toast.showToast(t('Fill in {field} first', { field: t(freshMissing[0].label) }), 'error', 'feedback');
       return;
     }
     setMaking(true);
@@ -1263,7 +1289,7 @@ export function ScenarioStudioView({
               : '';
           })()
         : '';
-      const effectiveIdea = [latest.current.idea?.trim(), gameDeliverableSpec, packSpec].filter(Boolean).join('\n');
+      const effectiveIdea = [freshValues.idea?.trim(), gameDeliverableSpec, packSpec].filter(Boolean).join('\n');
       if (onRunInSuperAgent) {
         const started = await onRunInSuperAgent(effectiveIdea);
         if (started) {
@@ -1527,7 +1553,7 @@ export function ScenarioStudioView({
       setAgentChatInput('');
       update({ idea: trimmed });
     }
-    await makeKit();
+    await makeKit(trimmed || undefined);
   };
 
   const realImageUrls = useMemo(

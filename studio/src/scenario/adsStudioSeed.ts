@@ -41,6 +41,7 @@ export type PersistedVisualSeed = {
   sourceTemplatePoster?: string;
   customProductPreview?: string | null;
   brand?: string;
+  isGameSeed?: boolean;
   targetDeliverySlot?: GameDeliverySlotId;
   preselectedSpecId?: string;
 };
@@ -93,12 +94,18 @@ export function consumeAdsStudioSeed(scenarioId: ScenarioId): AdsStudioSeed | nu
     return null;
   }
   lastConsumed = { scenarioId, seed: candidate, consumedAt: Date.now() };
-  clearAdsStudioSeed();
+  memorySeed = null;
+  try {
+    window.sessionStorage.removeItem(SEED_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
   return candidate;
 }
 
 export function clearAdsStudioSeed(): void {
   memorySeed = null;
+  lastConsumed = null;
   try {
     window.sessionStorage.removeItem(SEED_STORAGE_KEY);
   } catch {
