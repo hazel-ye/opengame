@@ -40,7 +40,6 @@ import { ImageMegaMenu } from './ImageMegaMenu';
 import { McpClientAvatar } from './McpClientAvatar';
 import { mcpClients, supportsLocalConnection, type McpClient } from './mcpClients';
 import { PricingEntry } from './PricingEntry';
-import { ScenarioMegaMenu } from './ScenarioMegaMenu';
 import type { SoundTabId } from './soundTabs';
 import { SourceUpdateNotice } from './SourceUpdateNotice';
 import { SuperAgentNavMenu } from './SuperAgentNavMenu';
@@ -51,7 +50,7 @@ import type { DesignSceneTarget, SettingsSection, SuperAgentRouteMode } from './
 import { WorkspaceSearch } from './WorkspaceSearch';
 import './appSidebar.css';
 
-type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'workflows' | 'mcp';
+type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
 
 const FLYOUT_GUTTER_PX = 8;
 const FLYOUT_OPEN_DELAY_MS = 75;
@@ -656,11 +655,11 @@ export function AppSidebar({
     if (studio.surface === 'editor') return motionActive;
     if (studio.id === 'design' && designActive) return true;
     if (studio.id === 'cinema' && cinemaActive) return true;
+    if (studio.id === 'ads' && Boolean(scenarioActive)) return true;
     return (studio.id === destination?.studio.id && !destination?.landing && !destination?.mediaTab) || studio.id === specialty?.id;
   };
 
   const isNewTaskActive = currentPage === 'agent' && !activeChatId && !settings && !assetsOpen;
-  const hasWorkflows = Boolean(onOpenScenarioHub);
 
   const taskActionsRef = useRef({ onSelectChat, onNewTask, onNotify, onAfterNavigate, closeFlyoutNow });
   taskActionsRef.current = { onSelectChat, onNewTask, onNotify, onAfterNavigate, closeFlyoutNow };
@@ -727,7 +726,7 @@ export function AppSidebar({
         <div className="om-sidebar-studios-panel">
           <h2>{t('Studios')}</h2>
           <div className="om-sidebar-studios-grid">
-            {orderedStudios.map((studio, index) => {
+            {orderedStudios.map(studio => {
               const active = isStudioActive(studio);
               const badge = 'navBadge' in studio && studio.navBadge !== 'Coming soon' ? studio.navBadge : undefined;
               const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
@@ -755,45 +754,11 @@ export function AppSidebar({
                       </span>
                     )}
                   </Button>
-                  {studio.id === 'design' && hasWorkflows && (
-                    <Button
-                      variant="plain"
-                      type="button"
-                      className="om-nav-item om-sidebar-studio-card"
-                      aria-current={scenarioActive ? 'page' : undefined}
-                      onPointerEnter={() => prefetchStudioTarget('workflows')}
-                      onFocus={() => prefetchStudioTarget('workflows')}
-                      onClick={() => {
-                        reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio', { navTarget: 'workflows', inOverflow: false });
-                        navigateAndClose(() => onOpenScenarioHub?.());
-                      }}
-                    >
-                      <span className="om-studio-heading-icon" data-tone="video" aria-hidden="true">
-                        <RemixIcon name="route-line" size={16} />
-                      </span>
-                      <span className="om-sidebar-studio-name">{t('Workflows')}</span>
-                    </Button>
-                  )}
                 </div>
               );
             })}
           </div>
         </div>
-      );
-    }
-    if (id === 'workflows' && onOpenScenario && onOpenScenarioHub) {
-      return (
-        <ScenarioMegaMenu
-          activeScenarioId={scenarioActive ?? null}
-          onSelect={(scenarioId, runId) => {
-            reportCreativeClick(trackingPage, 'creative_nav', 'select_scene', { navTarget: 'workflows', inOverflow: false, studio: scenarioId });
-            navigateAndClose(() => onOpenScenario(scenarioId, runId));
-          }}
-          onOpenHub={() => {
-            reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio', { navTarget: 'workflows', inOverflow: false });
-            navigateAndClose(() => onOpenScenarioHub());
-          }}
-        />
       );
     }
     if (id === 'mcp') {
@@ -828,7 +793,6 @@ export function AppSidebar({
     video: { label: `${t(mediaLabels.video)} · ${t('Scenes')}`, className: 'om-creative-menu om-creative-mega om-creative-menu-video' },
     audio: { label: `${t(mediaLabels.audio)} · ${t('Scenes')}`, className: 'om-creative-menu om-creative-mega om-creative-menu-audio' },
     studios: { label: t('Studios'), className: 'om-sidebar-studios-flyout' },
-    workflows: { label: `${t('Workflows')} · ${t('Topics, campaigns and roles')}`, className: 'om-creative-menu om-creative-mega om-creative-menu-workflows' },
     mcp: { label: 'Generate with Open Design MCP', className: 'om-creative-client-menu' },
   };
 
@@ -1146,7 +1110,7 @@ export function AppSidebar({
 
             {studiosExpanded && (
               <div className="om-app-sidebar-sublist">
-                {orderedStudios.map((studio, index) => {
+                {orderedStudios.map(studio => {
                   const active = isStudioActive(studio);
                   const badge = 'navBadge' in studio && studio.navBadge !== 'Coming soon' ? studio.navBadge : undefined;
                   const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
@@ -1178,47 +1142,6 @@ export function AppSidebar({
                           </span>
                         )}
                       </Button>
-
-                      {studio.id === 'design' && hasWorkflows && (
-                        <div
-                          className="om-app-sidebar-split"
-                          data-active={Boolean(scenarioActive) || undefined}
-                          data-open={openFlyout === 'workflows' || undefined}
-                          onPointerEnter={event => scheduleOpenFlyout('workflows', event.currentTarget)}
-                        >
-                          <Button
-                            variant="plain"
-                            type="button"
-                            className="om-app-sidebar-item om-app-sidebar-subitem om-app-sidebar-split-main"
-                            data-active={Boolean(scenarioActive) || undefined}
-                            aria-current={scenarioActive ? 'page' : undefined}
-                            onPointerEnter={() => prefetchStudioTarget('workflows')}
-                            onFocus={() => prefetchStudioTarget('workflows')}
-                            onClick={() => {
-                              reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio', { navTarget: 'workflows', inOverflow: false });
-                              navigateAndClose(() => onOpenScenarioHub?.());
-                            }}
-                          >
-                            <span className="om-app-sidebar-item-icon" aria-hidden="true">
-                              <RemixIcon name="route-line" size={15} />
-                            </span>
-                            <span className="om-app-sidebar-item-label">{t('Workflows')}</span>
-                          </Button>
-                          {!inDrawer && (
-                            <Button
-                              variant="plain"
-                              type="button"
-                              className="om-app-sidebar-split-trigger"
-                              aria-label={`${t('Workflows')} · ${t('Topics, campaigns and roles')}`}
-                              aria-expanded={openFlyout === 'workflows'}
-                              aria-controls={openFlyout === 'workflows' ? 'om-sidebar-flyout-workflows' : undefined}
-                              onClick={event => toggleFlyoutClick('workflows', event.currentTarget.parentElement, event.currentTarget, event.detail === 0)}
-                            >
-                              <RemixIcon name="arrow-right-s-line" size={14} />
-                            </Button>
-                          )}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
