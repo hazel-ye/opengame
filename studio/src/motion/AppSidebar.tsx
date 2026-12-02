@@ -62,6 +62,7 @@ const STUDIOS_EXPANDED_STORAGE_KEY = 'openmotion.app-sidebar.studios-expanded';
 
 const SIDEBAR_STUDIO_ORDER: readonly string[] = [
   'game',
+  'ads',
   'motion',
   'design',
   'cinema',
@@ -754,7 +755,7 @@ export function AppSidebar({
                       </span>
                     )}
                   </Button>
-                  {index === 2 && hasWorkflows && (
+                  {studio.id === 'design' && hasWorkflows && (
                     <Button
                       variant="plain"
                       type="button"
@@ -1178,7 +1179,7 @@ export function AppSidebar({
                         )}
                       </Button>
 
-                      {index === 2 && hasWorkflows && (
+                      {studio.id === 'design' && hasWorkflows && (
                         <div
                           className="om-app-sidebar-split"
                           data-active={Boolean(scenarioActive) || undefined}

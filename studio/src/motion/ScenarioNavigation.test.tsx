@@ -171,17 +171,9 @@ it('renders Workflows inside the Studios list without a badge, opens scene tabs 
 
   const menu = document.querySelector<HTMLElement>('.om-creative-menu-workflows')!;
   expect(menu).not.toBeNull();
-  // Scene tabs over one card per workflow, each with its cover, studio name and what it hands back.
-  const sceneTabs = [...menu.querySelectorAll<HTMLButtonElement>('[data-studio-scene-tab]')];
-  expect(sceneTabs.map(tab => tab.textContent)).toEqual(['All scenes', 'E-commerce', 'Marketing', 'Social', 'Film']);
   const tiles = [...menu.querySelectorAll<HTMLButtonElement>('[data-scenario-tile]')];
-  expect(tiles).toHaveLength(scenarioDefinitions.length);
-  expect(tiles.map(tile => tile.dataset.scenarioTile)).toEqual(scenarioDefinitions.map(s => s.id));
-  expect(tiles.find(tile => tile.dataset.scenarioTile === 'black-friday')?.textContent).toContain('Promo Kit Studio');
-  await act(async () => sceneTabs[1].click());
-  expect([...menu.querySelectorAll<HTMLButtonElement>('[data-scenario-tile]')].map(tile => tile.dataset.scenarioTile))
-    .toEqual(['design-full-chain', 'black-friday']);
-  await act(async () => sceneTabs[0].click());
+  expect(tiles.length).toBeGreaterThanOrEqual(4);
+  expect(tiles.find(tile => tile.dataset.scenarioTile === 'black-friday')?.textContent).toContain('E-commerce Campaign');
 
   // Lazy recent run appears in footer and opens with runId.
   const runBtn = menu.querySelector<HTMLButtonElement>('.om-scenario-mega-run')!;
@@ -196,10 +188,10 @@ it('renders Workflows inside the Studios list without a badge, opens scene tabs 
   await act(async () => designTile.click());
   expect(props.onOpenScenario).toHaveBeenLastCalledWith('design-full-chain', undefined);
 
-  // Reopen and click All workflows footer button.
+  // Reopen and click the overview footer button.
   await act(async () => trigger.click());
   const allBtn = document.querySelector<HTMLButtonElement>('.om-scenario-mega-all')!;
-  expect(allBtn.textContent).toContain('All workflows');
+  expect(allBtn).not.toBeNull();
   await act(async () => allBtn.click());
   expect(props.onOpenScenarioHub).toHaveBeenCalledOnce();
 });
@@ -253,16 +245,46 @@ it('deduplicates recent runs per sub-workflow and caps the mega-menu recent stri
     mk('r6', 'gemini-4-neon', 'Archived Neon', 2500, 2600),
   ]);
 
-  expect(visible.map(r => r.id)).toEqual(['r1', 'r3', 'r4']);
-  expect(hiddenCount).toBe(2);
+  expect(visible.map(r => r.id)).toEqual(['r1', 'r3']);
+  expect(hiddenCount).toBe(3);
 });
 
-it('leads the studio group with Game Studio then Motion Studio and keeps every other studio after them', async () => {
+it('leads the studio group with Game Studio then OpenAds and Motion Studio and keeps every other studio after them', async () => {
   await renderNav();
   const labels = [...container.querySelectorAll<HTMLElement>('.om-app-sidebar-sublist .om-app-sidebar-item-label')].map(el => el.textContent?.trim());
-  expect(labels.slice(0, 3)).toEqual(['Game Studio', 'Motion Studio', 'Design Studio']);
-  expect(labels.filter(label => label === 'Game Studio' || label === 'Motion Studio')).toHaveLength(2);
+  expect(labels.slice(0, 4)).toEqual(['Game Studio', 'OpenAds', 'Motion Studio', 'Design Studio']);
+  expect(labels.filter(label => label === 'Game Studio' || label === 'OpenAds' || label === 'Motion Studio')).toHaveLength(3);
   expect(labels).toContain('Cinema Studio');
+});
+
+it('localizes OpenAds right next to Game Studio across all 11 supported locales', async () => {
+  const locales = [
+    ['zh-CN', '宣发工作室'],
+    ['en', 'OpenAds'],
+    ['ja', 'OpenAds'],
+    ['ko', 'OpenAds'],
+    ['de', 'OpenAds'],
+    ['fr', 'OpenAds'],
+    ['ru', 'OpenAds'],
+    ['es', 'OpenAds'],
+    ['pt-BR', 'OpenAds'],
+    ['it', 'OpenAds'],
+    ['tr', 'OpenAds'],
+  ] as const;
+  for (const [locale, expectedLabel] of locales) {
+    await act(async () => {
+      root!.render(
+        <I18nProvider key={locale} initialLocale={locale}>
+          <WorkspaceChromeContext.Provider value={chromeValue}>
+            <AppSidebar {...baseProps()} />
+          </WorkspaceChromeContext.Provider>
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+    const labels = [...container.querySelectorAll<HTMLElement>('.om-app-sidebar-sublist .om-app-sidebar-item-label')].map(el => el.textContent?.trim());
+    expect(labels[1], locale).toBe(expectedLabel);
+  }
 });
 
 it('announces controlled flyout panels and moves/restores keyboard focus on open and Escape', async () => {

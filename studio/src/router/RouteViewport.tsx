@@ -2,7 +2,8 @@ import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { creativeStudios, type CreativeStudio, type TechniqueStudio } from '../../../shared/studio-catalog';
-import { findScenario, type ScenarioId } from '../../../shared/scenarios';
+import type { ScenarioId } from '../../../shared/scenarios';
+import { scenarioStudio } from '../scenario/scenarioStudios';
 import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { useI18n } from '../i18n/I18n';
 import type { AssetDraft } from '../motion/AssetComposer';
@@ -148,7 +149,8 @@ export function RouteViewport({
   returnToSuperAgent,
   selectAssetRoute,
 }: RouteViewportProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale.toLowerCase().startsWith('zh');
   const [externalGameRemixSeed, setExternalGameRemixSeed] = useState<{ id: number; game: GameCard } | null>(null);
   const [externalSelectionSeed, setExternalSelectionSeed] = useState<{
     id: number;
@@ -196,6 +198,7 @@ export function RouteViewport({
   ]);
   const superAgentActive = page.superAgent && !templatesPage && !settings;
   const gameStudioActive = page.specialty?.id === 'game' && !skillsOpen && !settings && !templatesPage;
+  const adsStudioActive = page.specialty?.id === 'ads' && !skillsOpen && !settings && !templatesPage;
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive;
   const mcpPage = settings === 'mcp' && (
     <LazyMcpConnectionPage
@@ -273,7 +276,7 @@ export function RouteViewport({
         </RouteSurface>
       </KeepAliveSlot>
 
-      {page.scenarioHub && !templatesPage && !settings && (
+      {(page.scenarioHub || adsStudioActive) && !templatesPage && !settings && (
         <div className="om-explore-host om-route-surface">
           <RouteSurface>
             <LazyScenarioHub
@@ -282,6 +285,12 @@ export function RouteViewport({
               onCategory={scenarioCategory => navigatePage({ scenarioCategory }, true)}
               onOpenScenario={(id, runId) => openScenario(id, runId, true)}
               onExplore={returnToExplore}
+              isMarketingRoute={adsStudioActive}
+              skillId={adsStudioActive ? page.skill : null}
+              onSkillChange={skill => navigatePage({ skill })}
+              onCreate={openStudioFromPage}
+              skillBriefs={skillBriefs.current}
+              hasProject={Boolean(projectId)}
             />
           </RouteSurface>
         </div>
@@ -311,7 +320,14 @@ export function RouteViewport({
               onOpenHub={() => openScenarioHub()}
               breadcrumb={
                 source && !fromExplore ? (
-                  <WorkspaceBreadcrumb source={source} destination={t(findScenario(page.scenario)?.title ?? 'Workflows')} />
+                  <WorkspaceBreadcrumb
+                    source={source}
+                    destination={
+                      page.scenario
+                        ? (isZh ? scenarioStudio(page.scenario).zhTitle : scenarioStudio(page.scenario).title)
+                        : 'OpenAds'
+                    }
+                  />
                 ) : undefined
               }
               onOpenDesignProject={id =>
@@ -611,6 +627,7 @@ export function RouteViewport({
 
       {(skillsOpen || page.specialty) &&
         !(page.specialty?.id === 'game' && !skillsOpen) &&
+        !(page.specialty?.id === 'ads' && !skillsOpen) &&
         !settings &&
         !templatesPage && (
           <div className="om-skills-host om-route-surface">
